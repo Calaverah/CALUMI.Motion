@@ -13,6 +13,7 @@ namespace CALUMI::Motion
         enum NodeType : quint32
         {
             UNDEFINED       = 0x0000,
+            NODE_GROUP      = 0x0001,
             FO3             = 0x1000,
             FNV             = 0x2000,
             SSE             = 0x3000,

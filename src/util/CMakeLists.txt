@@ -5,12 +5,16 @@ target_sources(${PROJECT_NAME}.Core
         DropdownCollection.h
         OrderedHash.h
         UniqueIdManager.h
+        GameType.h
+        ColorManager.h
     PRIVATE
         EntryTypes.cpp
         TagDictionary.cpp
         DropdownCollection.cpp
         OrderedHash.cpp
         UniqueIdManager.cpp
+        GameType.cpp
+        ColorManager.cpp
 )
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

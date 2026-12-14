@@ -3,6 +3,7 @@
 #include <QSizeF>
 #include <QUuid>
 
+#include "GraphModel.h"
 #include "NodeType.h"
 #include "PortList.h"
 
@@ -36,8 +37,8 @@ namespace CALUMI::Motion
         Q_PROPERTY(PropertyTree* propertyTables READ propertyTablesPtr CONSTANT)
 
     public:
-        using QObject::QObject;
-        ~INode() override = default;
+        explicit INode(GraphModel& graph, const QUuid& nodeId);
+        ~INode() override;
 
         [[nodiscard]] virtual QUuid nodeId() const = 0;
 
@@ -74,11 +75,11 @@ namespace CALUMI::Motion
 ///< @name Node Transform
 ///< {
     public:
-        [[nodiscard]] virtual QPointF position() const { return collapsedPosition(); }
-        [[nodiscard]] virtual QPointF expandedPosition() const { return collapsedPosition(); }
-        [[nodiscard]] virtual QPointF collapsedPosition() const = 0;
+        [[nodiscard]] virtual QPointF position() const = 0;
+        [[nodiscard]] virtual QPointF expandedPosition() const { return position(); }
+        [[nodiscard]] virtual QPointF collapsedPosition() const { return position(); }
 
-        virtual void setPosition(const QPointF& position) = 0;
+        virtual void setPosition(const QPointF& delta) = 0;
     signals:
         void positionChanged();
 ///< }
@@ -99,7 +100,7 @@ namespace CALUMI::Motion
         void portListPtrChanged(PortTypes types);
 
 ///< }
-///< @name Properties
+///< @name Node Properties
 ///< {
     public:
         [[nodiscard]] virtual QPointer<PropertyList> propertyList() = 0;
@@ -113,10 +114,18 @@ namespace CALUMI::Motion
         void propertyListPtrChanged();
         void propertyTablesPtrChanged();
 ///< }
-///< @name Embedded Nodes
+///< @name Node Children
 ///< {
     public:
-        [[nodiscard]] QList<QUuid> childNodeIds(bool recursive) const;
+        [[nodiscard]] virtual bool canHaveChildren() const { return false; }
+
 ///< }
+    private:
+        friend class GraphModel;
+
+        const GraphModel& m_graph;
+        const QUuid m_nodeId;
+        QUuid m_parentId;
+        QString m_group;
     };
 }

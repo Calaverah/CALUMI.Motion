@@ -1,6 +1,9 @@
 target_sources(${PROJECT_NAME}.Core
     PUBLIC
         GraphModel.h
+        NodeConnection.h
+        GraphTreeModel.h
     PRIVATE
         GraphModel.cpp
+        GraphTreeModel.cpp
 )

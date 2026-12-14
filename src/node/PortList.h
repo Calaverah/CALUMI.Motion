@@ -4,6 +4,7 @@
 namespace CALUMI::Motion
 {
     using PortId = quint32;
+    static constexpr auto InvalidPortId = std::numeric_limits<PortId>::max();
 
     class INode;
 

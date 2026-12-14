@@ -2,25 +2,10 @@
 
 namespace CALUMI::Motion
 {
-    QList<QUuid> INode::childNodeIds(const bool recursive) const
+    INode::INode(GraphModel& graph, const QUuid& nodeId) : QObject(&graph), m_graph(graph), m_nodeId(nodeId)
     {
-        QList<QUuid> output;
-        const auto children = this->children();
-        output.reserve(children.size());
-        for (const auto child : children)
-        {
-            if (const auto* childNode = qobject_cast<INode*>(child))
-            {
-                output.push_back(childNode->nodeId());
-                if (recursive)
-                {
-                    const auto grandchildren = childNode->childNodeIds(true);
-                    output.reserve(output.capacity() + grandchildren.size());
-                    output.append(grandchildren);
-                }
-            }
-        }
-        output.shrink_to_fit();
-        return output;
+
     }
+
+    INode::~INode() = default;
 }
