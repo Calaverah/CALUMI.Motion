@@ -62,6 +62,7 @@ def generate_source_table(json_paths, header_path, source_path):
         h.write("#endif")
 
     with open(source_path, 'w') as c:
+        c.write(f'QT_WARNING_PUSH\nQT_WARNING_DISABLE_CLANG("-Wnull-character")\n')
         for entry in seen_dropdowns:
             c.write("{\"")
             for str in entry[0]:
@@ -77,6 +78,7 @@ def generate_source_table(json_paths, header_path, source_path):
                 else:
                     c.write(f"{str}\0")
             c.write("\")},\n")
+        c.write("QT_WARNING_POP\n")
 
 
 if __name__ == "__main__":
