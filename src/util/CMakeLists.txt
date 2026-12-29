@@ -1,5 +1,6 @@
 target_sources(${PROJECT_NAME}.Core
     PUBLIC
+    PRIVATE
         EntryTypes.h
         TagDictionary.h
         DropdownCollection.h
@@ -7,7 +8,6 @@ target_sources(${PROJECT_NAME}.Core
         UniqueIdManager.h
         GameType.h
         ColorManager.h
-    PRIVATE
         EntryTypes.cpp
         TagDictionary.cpp
         DropdownCollection.cpp

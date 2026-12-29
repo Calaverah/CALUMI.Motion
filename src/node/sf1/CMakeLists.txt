@@ -1,0 +1,10 @@
+target_sources(${PROJECT_NAME}.Core
+    PUBLIC
+    PRIVATE
+        SF1NodeType.h
+        SF1AnimationNode.h
+        SF1NodeFlags.h
+        SF1AnimationNode.cpp
+        SF1NodeFlags.cpp
+        SF1NodeType.cpp
+)

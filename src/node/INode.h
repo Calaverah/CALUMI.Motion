@@ -1,7 +1,4 @@
 #pragma once
-#include <QPointF>
-#include <QSizeF>
-#include <QUuid>
 
 #include "GraphModel.h"
 #include "NodeType.h"
@@ -18,44 +15,58 @@ namespace CALUMI::Motion
         Q_OBJECT
         QML_UNCREATABLE("Cannot create an abstract node element")
 
+        Q_PROPERTY(GameType gameType READ gameType NOTIFY gameTypeChanged)
+        Q_PROPERTY(QString gameTypeStr READ gameTypeStr NOTIFY gameTypeChanged)
+
         Q_PROPERTY(bool hidden READ hidden WRITE setHidden NOTIFY hiddenChanged)
         Q_PROPERTY(bool collapsed READ collapsed WRITE setCollapsed NOTIFY collapsedChanged)
-        Q_PROPERTY(bool hasWarning READ hasWarning NOTIFY diagnosticsChanged)
-        Q_PROPERTY(bool hasError READ hasError NOTIFY diagnosticsChanged)
-        Q_PROPERTY(bool hasFatal READ hasFatal NOTIFY diagnosticsChanged)
         Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
         Q_PROPERTY(QString subtitle READ subtitle WRITE setSubtitle NOTIFY subtitleChanged)
         Q_PROPERTY(QString typeName READ typeName NOTIFY typeChanged)
-        Q_PROPERTY(NodeType type READ type NOTIFY typeChanged)
-        Q_PROPERTY(QPointF position READ position WRITE setPosition NOTIFY positionChanged)
-        Q_PROPERTY(QPointF expandedPosition READ expandedPosition NOTIFY positionChanged)
-        Q_PROPERTY(QPointF collapsedPosition READ collapsedPosition NOTIFY positionChanged)
+        Q_PROPERTY(quint32 type READ type NOTIFY typeChanged)
+        Q_PROPERTY(bool canHaveChildren READ canHaveChildren NOTIFY typeChanged)
+        Q_PROPERTY(GraphType subGraphType READ subGraphType NOTIFY typeChanged)
+        Q_PROPERTY(QString nodeGroup READ nodeGroup NOTIFY groupChanged)
+        Q_PROPERTY(QUuid parentId READ parentId NOTIFY parentIdChanged)
 
         Q_PROPERTY(PortList* inPorts READ inPortListPtr CONSTANT)
         Q_PROPERTY(PortList* outPorts READ outPortListPtr CONSTANT)
-        Q_PROPERTY(PropertyList* propertyList READ propertyListPtr CONSTANT)
-        Q_PROPERTY(PropertyTree* propertyTables READ propertyTablesPtr CONSTANT)
+        Q_PROPERTY(PropertyList* propertyList READ propertyList CONSTANT)
+        Q_PROPERTY(PropertyTree* propertyTables READ propertyTables CONSTANT)
+        Q_PROPERTY(PropertyList* subGraphPropertyList READ subGraphPropertyList CONSTANT)
+        Q_PROPERTY(PropertyTree* subGraphPropertyTables READ subGraphPropertyTables CONSTANT)
 
     public:
-        explicit INode(GraphModel& graph, const QUuid& nodeId);
+        explicit INode(GraphModel& graph, const QUuid& nodeId, const QUuid& parentId);
         ~INode() override;
 
-        [[nodiscard]] virtual QUuid nodeId() const = 0;
+        [[nodiscard]] virtual QUuid nodeId() const;
+        [[nodiscard]] virtual QUuid parentId() const;
+        [[nodiscard]] virtual QString nodeGroup() const;
+
+        [[nodiscard]] virtual GameType gameType() const { return GameType::NONE; }
+        [[nodiscard]] virtual QString gameTypeStr() const { return gameTypeToStr(gameType()); }
+
+    private:
+        void setParentId(const QUuid& parentId);
+        void setGroup(const QString& group);
+
+    signals:
+        void parentIdChanged();
+        void groupChanged();
+        void gameTypeChanged(GameType oldType, GameType newType);
 
 ///< @name Node State
 ///< {
-        [[nodiscard]] virtual bool hidden() const { return false; }
-        [[nodiscard]] virtual bool collapsed() const { return false; }
-        [[nodiscard]] virtual bool hasWarning() const = 0;
-        [[nodiscard]] virtual bool hasError() const = 0;
-        [[nodiscard]] virtual bool hasFatal() const = 0;
+    public:
+        [[nodiscard]] virtual bool hidden() const { return m_hidden; }
+        [[nodiscard]] virtual bool collapsed() const { return m_collapsed; }
 
-        virtual void setHidden(bool hidden) {}
-        virtual void setCollapsed(bool collapsed) {}
+        virtual void setHidden(bool hidden);
+        virtual void setCollapsed(bool collapsed);
     signals:
         void hiddenChanged(bool hidden);
         void collapsedChanged(bool collapsed);
-        void diagnosticsChanged();
 ///< }
 ///< @name Node Type
 ///< {
@@ -63,10 +74,11 @@ namespace CALUMI::Motion
         [[nodiscard]] virtual QString title() const = 0;
         [[nodiscard]] virtual QString subtitle() const = 0;
         [[nodiscard]] virtual QString typeName() const = 0;
-        [[nodiscard]] virtual NodeType type() const = 0;
+        [[nodiscard]] virtual quint32 type() const = 0;
 
-        virtual void setTitle(const QString& newTitle) {}
-        virtual void setSubtitle(const QString& newSubtitle) {}
+        virtual bool setTitle(const QString& newTitle) { return false; }
+        virtual bool setSubtitle(const QString& newSubtitle) { return false; }
+        virtual bool setType(quint32 newType) { return false; }
     signals:
         void titleChanged();
         void subtitleChanged();
@@ -75,26 +87,25 @@ namespace CALUMI::Motion
 ///< @name Node Transform
 ///< {
     public:
-        [[nodiscard]] virtual QPointF position() const = 0;
-        [[nodiscard]] virtual QPointF expandedPosition() const { return position(); }
-        [[nodiscard]] virtual QPointF collapsedPosition() const { return position(); }
-
-        virtual void setPosition(const QPointF& delta) = 0;
-    signals:
-        void positionChanged();
+        [[nodiscard]] virtual QPointF position() const { return m_position; }
+        [[nodiscard]] virtual QPointF expandedPosition() const { return m_expandedPosition; }
+    private:
+        virtual bool setPosition(const QPointF& pos);
+        virtual bool setExpandedPosition(const QPointF& pos);
 ///< }
 ///< @name Port Data
 ///< {
     public:
-        [[nodiscard]] virtual PortId nextPortId() const = 0;
-        [[nodiscard]] virtual PortId peekNextPortId() const = 0;
+        [[nodiscard]] virtual PortId nextPortId() const { return InvalidPortId; }
+        [[nodiscard]] virtual PortId peekNextPortId() const { return nextPortId(); }
 
-        [[nodiscard]] virtual QPointer<PortList> portList(PortType type) = 0;
-        [[nodiscard]] virtual QPointer<const PortList> portList(PortType type) const = 0;
+        [[nodiscard]] virtual QString generatePortName(PortType type, PortId portId, int index);
+
+        [[nodiscard]] virtual PortList* portList(PortType type) const { return Q_NULLPTR; }
 
     private:
-        [[nodiscard]] PortList* inPortListPtr() { return portList(PortType::IN); }
-        [[nodiscard]] PortList* outPortListPtr() { return portList(PortType::OUT); }
+        [[nodiscard]] PortList* inPortListPtr() const { return portList(PortType::IN); }
+        [[nodiscard]] PortList* outPortListPtr() const { return portList(PortType::OUT); }
 
     signals:
         void portListPtrChanged(PortTypes types);
@@ -103,29 +114,29 @@ namespace CALUMI::Motion
 ///< @name Node Properties
 ///< {
     public:
-        [[nodiscard]] virtual QPointer<PropertyList> propertyList() = 0;
-        [[nodiscard]] virtual QPointer<const PropertyList> propertyList() const = 0;
-        [[nodiscard]] virtual QPointer<PropertyTree> propertyTables() = 0;
-        [[nodiscard]] virtual QPointer<const PropertyTree> propertyTables() const = 0;
-    private:
-        [[nodiscard]] PropertyList* propertyListPtr() { return propertyList(); }
-        [[nodiscard]] PropertyTree* propertyTablesPtr() { return propertyTables(); }
-    signals:
-        void propertyListPtrChanged();
-        void propertyTablesPtrChanged();
+        [[nodiscard]] virtual PropertyList* propertyList() const { return Q_NULLPTR; }
+        [[nodiscard]] virtual PropertyTree* propertyTables() const { return Q_NULLPTR; }
+        [[nodiscard]] virtual PropertyList* subGraphPropertyList() const { return Q_NULLPTR; }
+        [[nodiscard]] virtual PropertyTree* subGraphPropertyTables() const { return Q_NULLPTR; }
 ///< }
 ///< @name Node Children
 ///< {
     public:
         [[nodiscard]] virtual bool canHaveChildren() const { return false; }
+        [[nodiscard]] virtual GraphType subGraphType() const { return GraphType::Undefined; }
 
 ///< }
     private:
         friend class GraphModel;
-
+    protected:
         const GraphModel& m_graph;
+    private:
         const QUuid m_nodeId;
         QUuid m_parentId;
         QString m_group;
+        QPointF m_position = {};
+        QPointF m_expandedPosition = {};
+        bool m_collapsed = false;
+        bool m_hidden = false;
     };
 }

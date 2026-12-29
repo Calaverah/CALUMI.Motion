@@ -122,6 +122,12 @@ namespace CALUMI::Motion
         //[[nodiscard]] QStringList mimeTypes() const override;
         //[[nodiscard]] bool canDropMimeData(const QMimeData* data, Qt::DropAction action, int row, int column, const QModelIndex& parent) const override;
 
+        bool addProperty(PropertyEntry entry);
+
+        [[nodiscard]] int propertyEntryIndex(TagId tagId) const;
+        [[nodiscard]] int propertyEntryIndex(const QString& tagStr) const;
+        [[nodiscard]] QVariant propertyEntry(TagId tagId) const;
+
     private:
         QList<PropertyEntry> m_list;
     };
@@ -174,7 +180,8 @@ namespace CALUMI::Motion
             Value,
             DefaultValue,
             AllowedTypes,
-            UniqueDropdown
+            UniqueDropdown,
+            TableEnabled
         };
 
         using QAbstractItemModel::QAbstractItemModel;
@@ -188,11 +195,14 @@ namespace CALUMI::Motion
         [[nodiscard]] QVariant data(const QModelIndex& index, int role) const override;
         bool setData(const QModelIndex& index, const QVariant& value, int role) override;
 
-        Q_INVOKABLE bool addTable(int row, const QList<PropertyEntry>& columns, const QString& localLabel);
-        Q_INVOKABLE bool appendTable(const QList<PropertyEntry>& columns, const QString& label) { return addTable(static_cast<int>(m_tables.size()), columns, label); }
-        Q_INVOKABLE bool addTable(int row, const QList<PropertyEntry>& columns, TagId tag);
-        Q_INVOKABLE bool appendTable(const QList<PropertyEntry>& columns, const TagId tag) { return addTable(static_cast<int>(m_tables.size()), columns, tag); }
+        Q_INVOKABLE bool addTable(int row, const QList<PropertyEntry>& columns, const QString& localLabel, bool enabled = true);
+        Q_INVOKABLE bool appendTable(const QList<PropertyEntry>& columns, const QString& label, const bool enabled = true) { return addTable(static_cast<int>(m_tables.size()), columns, label, enabled); }
+        Q_INVOKABLE bool addTable(int row, const QList<PropertyEntry>& columns, TagId tag, bool enabled = true);
+        Q_INVOKABLE bool appendTable(const QList<PropertyEntry>& columns, const TagId tag, const bool enabled = true) { return addTable(static_cast<int>(m_tables.size()), columns, tag, enabled); }
         Q_INVOKABLE bool removeTable(int row);
+
+        void setTableState(bool enabled, const QString& tableTag, bool caseSensitive);
+        void setTableStates(bool enabled);
 
         bool insertRows(int row, int count, const QModelIndex& parent) override;
         bool removeRows(int row, int count, const QModelIndex& parent) override;
@@ -206,6 +216,7 @@ namespace CALUMI::Motion
             QVariantList data;
             TagId tagId = InvalidTagId;
             QString localLabel;
+            bool enabled = true;
 
             void setLocalLabel(const QString& label)
             {

@@ -3,7 +3,11 @@
 
 namespace CALUMI::Motion
 {
-    PortList::PortList(const PortType type, INode* parent) : QAbstractListModel(parent), m_node(parent), m_portType(type) {}
+    PortList::PortList(const PortType type, INode* parent, const Option propertyOption, const Option blendOption)
+    : QAbstractListModel(parent), m_node(parent), m_propOption(propertyOption), m_blendOption(blendOption), m_portType(type)
+    {
+
+    }
 
     int PortList::rowCount(const QModelIndex& parent) const
     {
@@ -104,14 +108,6 @@ namespace CALUMI::Motion
                 port.title = value.toString();
                 break;
             }
-        case static_cast<int>(Role::Id):
-            {
-                if (!value.canConvert<PortId>())
-                    return false;
-
-                port.id = value.value<PortId>();
-                break;
-            }
         default:
             return false;
         }
@@ -125,15 +121,19 @@ namespace CALUMI::Motion
         if (parent.isValid() || row < 0 || row > m_list.count() || count <= 0)
             return false;
 
+        if (m_list.count() + count >= std::numeric_limits<int>::max())
+            return false;
+
         m_list.reserve(m_list.size() + count);
 
         beginInsertRows(parent, row, row + count - 1);
         for (int i = 0; i < count; i++)
         {
+            const auto portId = m_node->nextPortId();
             m_list.insert(row + i, {
                 .blendInput = {},
                 .propertyList = m_propOption == Option::Required ? new PropertyList(this) : Q_NULLPTR,
-                .title = "", .id = m_node->nextPortId(),
+                .title = m_node->generatePortName(m_portType, portId, row + i), .id = portId,
                 .hasBlendInput = m_blendOption == Option::Required
             });
         }
@@ -141,6 +141,16 @@ namespace CALUMI::Motion
         resetIdHash();
         endInsertRows();
         return true;
+    }
+
+    bool PortList::insertRows(const int row, const int count)
+    {
+        return insertRows(row, count, {});
+    }
+
+    bool PortList::appendRows(const int count)
+    {
+        return insertRows(static_cast<int>(m_list.count()), count);
     }
 
     bool PortList::removeRows(const int row, const int count, const QModelIndex& parent)
@@ -155,6 +165,11 @@ namespace CALUMI::Motion
         resetIdHash();
         endRemoveRows();
         return true;
+    }
+
+    bool PortList::removeRows(const int row, const int count)
+    {
+        return removeRows(row, count, {});
     }
 
     bool PortList::moveRows(const QModelIndex& sourceParent, const int sourceRow, const int count, const QModelIndex& destinationParent, const int destinationChild)
@@ -205,111 +220,161 @@ namespace CALUMI::Motion
         return m_idHash.contains(portId);
     }
 
-    QList<quint32> PortList::portIndices(const PortId portId) const
+    PortId PortList::portId(const int index) const
     {
-        if (!m_idHash.contains(portId))
-            return {};
+        if (index < 0 || index >= m_list.count())
+            return InvalidPortId;
 
-        return m_idHash.values(portId);
+        return m_list.at(index).id;
+    }
+
+    int PortList::portIndex(const PortId portId) const
+    {
+        if (m_idHash.contains(portId))
+            return m_idHash.value(portId);
+
+        return -1;
+    }
+
+    bool PortList::addPort(const PortId id, int index)
+    {
+        if (!canAddPort() || m_idHash.contains(id) || index >= m_list.count())
+            return false;
+
+        index = index < 0 ? static_cast<int>(m_list.count()) : index;
+
+        beginInsertRows({}, index, index);
+        m_list.insert(index, {
+                .blendInput = {},
+                .propertyList = m_propOption == Option::Required ? new PropertyList(this) : Q_NULLPTR,
+                .title = m_node->generatePortName(m_portType, id, index), .id = id,
+                .hasBlendInput = m_blendOption == Option::Required
+            });
+        m_idHash.insert(id, index);
+        endInsertRows();
+        return true;
+    }
+
+    bool PortList::removePort(const PortId id)
+    {
+        const int idx = portIndex(id);
+
+        if (idx < 0 || idx >= m_list.count())
+            return false;
+
+        beginRemoveRows({}, idx, idx);
+        m_list.removeAt(idx);
+        m_idHash.remove(id);
+        endRemoveRows();
+
+        return true;
+    }
+
+    bool PortList::canAddPort() const
+    {
+        if (m_list.size() + 1 < std::numeric_limits<int>::max())
+            return true;
+
+        return false;
     }
 
     void PortList::resetIdHash()
     {
-        QMultiHash<PortId, quint32> output;
+        QHash<PortId, int> output;
         output.reserve(m_list.count());
 
-        for (quint32 i = 0; i < m_list.count(); i++)
+        for (int i = 0; i < m_list.count(); i++)
         {
             output.insert(m_list.at(i).id, i);
         }
         m_idHash = output;
     }
 
-    bool PortList::setPropertyListOption(const Option setting)
-    {
-        QList roles = {static_cast<int>(Role::PropertyOptions)};
-
-        if (m_list.isEmpty())
-        {
-            switch (setting)
-            {
-                case Option::Disallowed:
-                    {
-                        for (auto& port : m_list)
-                        {
-                            if (!port.propertyList.isNull())
-                                port.propertyList->deleteLater();
-                        }
-                        roles.append(static_cast<int>(Role::PropertyList));
-                        break;
-                    }
-                case Option::Optional:
-                    break;
-                case Option::Required:
-                    {
-                        for (auto& port : m_list)
-                        {
-                            if (port.propertyList.isNull())
-                                port.propertyList = new PropertyList(this);
-                        }
-                        roles.append(static_cast<int>(Role::PropertyList));
-                        break;
-                    }
-                default:
-                    return false;
-            }
-        }
-
-        m_propOption = setting;
-
-        const auto top = index(0);
-        const auto bottom = index(static_cast<int>(m_list.count() - 1));
-        Q_EMIT dataChanged(top, bottom, roles);
-        return true;
-    }
-
-    bool PortList::setBlendInputOption(const Option setting)
-    {
-        QList roles = {static_cast<int>(Role::BlendInputOptions)};
-
-        if (m_list.isEmpty())
-        {
-            switch (setting)
-            {
-                case Option::Disallowed:
-                    {
-                        for (auto& port : m_list)
-                        {
-                            port.blendInput.clear();
-                            port.hasBlendInput = false;
-                        }
-                        roles.append(static_cast<int>(Role::BlendInputList));
-                        roles.append(static_cast<int>(Role::HasBlendInputList));
-                        break;
-                    }
-                case Option::Required:
-                    {
-                        for (auto& port : m_list)
-                        {
-                            port.hasBlendInput = true;
-                        }
-                        roles.append(static_cast<int>(Role::BlendInputList));
-                        roles.append(static_cast<int>(Role::HasBlendInputList));
-                    }
-                case Option::Optional:
-                    break;
-                default:
-                    return false;
-            }
-        }
-
-        m_propOption = setting;
-
-        const auto top = index(0);
-        const auto bottom = index(static_cast<int>(m_list.count() - 1));
-        Q_EMIT dataChanged(top, bottom, roles);
-        return true;
-    }
+    // bool PortList::setPropertyListOption(const Option setting)
+    // {
+    //     QList roles = {static_cast<int>(Role::PropertyOptions)};
+    //
+    //     if (m_list.isEmpty())
+    //     {
+    //         switch (setting)
+    //         {
+    //             case Option::Disallowed:
+    //                 {
+    //                     for (auto& port : m_list)
+    //                     {
+    //                         if (!port.propertyList.isNull())
+    //                             port.propertyList->deleteLater();
+    //                     }
+    //                     roles.append(static_cast<int>(Role::PropertyList));
+    //                     break;
+    //                 }
+    //             case Option::Optional:
+    //                 break;
+    //             case Option::Required:
+    //                 {
+    //                     for (auto& port : m_list)
+    //                     {
+    //                         if (port.propertyList.isNull())
+    //                             port.propertyList = new PropertyList(this);
+    //                     }
+    //                     roles.append(static_cast<int>(Role::PropertyList));
+    //                     break;
+    //                 }
+    //             default:
+    //                 return false;
+    //         }
+    //     }
+    //
+    //     m_propOption = setting;
+    //
+    //     const auto top = index(0);
+    //     const auto bottom = index(static_cast<int>(m_list.count() - 1));
+    //     Q_EMIT dataChanged(top, bottom, roles);
+    //     return true;
+    // }
+    //
+    // bool PortList::setBlendInputOption(const Option setting)
+    // {
+    //     QList roles = {static_cast<int>(Role::BlendInputOptions)};
+    //
+    //     if (m_list.isEmpty())
+    //     {
+    //         switch (setting)
+    //         {
+    //             case Option::Disallowed:
+    //                 {
+    //                     for (auto& port : m_list)
+    //                     {
+    //                         port.blendInput.clear();
+    //                         port.hasBlendInput = false;
+    //                     }
+    //                     roles.append(static_cast<int>(Role::BlendInputList));
+    //                     roles.append(static_cast<int>(Role::HasBlendInputList));
+    //                     break;
+    //                 }
+    //             case Option::Required:
+    //                 {
+    //                     for (auto& port : m_list)
+    //                     {
+    //                         port.hasBlendInput = true;
+    //                     }
+    //                     roles.append(static_cast<int>(Role::BlendInputList));
+    //                     roles.append(static_cast<int>(Role::HasBlendInputList));
+    //                 }
+    //             case Option::Optional:
+    //                 break;
+    //             default:
+    //                 return false;
+    //         }
+    //     }
+    //
+    //     m_propOption = setting;
+    //
+    //     const auto top = index(0);
+    //     const auto bottom = index(static_cast<int>(m_list.count() - 1));
+    //     Q_EMIT dataChanged(top, bottom, roles);
+    //     return true;
+    // }
 
     void PortList::setPropertyList(const bool enable, const int index, const bool emitSignal)
     {

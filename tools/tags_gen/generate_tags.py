@@ -53,9 +53,9 @@ def generate_source_table(json_paths, header_path, source_path):
             seen_ids.add(entry_id)
 
             entry_tag = tag["tag"]
-            if entry_tag.lower() in seen_tags:
+            if entry_tag in seen_tags:
                 raise ValueError(f"!!! Error: Duplicate Tag String found: {entry_tag} !!!")
-            seen_tags.add(entry_tag.lower())
+            seen_tags.add(entry_tag)
 
             entry_label = tag.get("label", "")
 
@@ -88,7 +88,7 @@ def generate_source_table(json_paths, header_path, source_path):
                 print(f"\tmissing label in entry: {tag}")
 
             entry_id = entry["id"]
-            entry_tag = entry["tag"].lower()
+            entry_tag = entry["tag"]
             entry_label = entry.get("label", "")
 
             c.write(f"\t\t\t{{ \"{entry_tag}\" , Tag::{entry_id} }}, //{entry_label}\n")
@@ -122,7 +122,7 @@ def generate_source_table(json_paths, header_path, source_path):
         c.write("\t\tif(const auto tid = Id(tag); tid != InvalidTagId)\n\t\t\treturn tid;\n\n")
         c.write("\t\tauto& inst = instance();\n\n")
         c.write("\t\tconst auto outputId = Tag::RuntimeTag + inst.m_runtimeIterator++;\n\n")
-        c.write("\t\ts_tagIdHash.insert(tag.toLower(), static_cast<TagId>(outputId));\n")
+        c.write("\t\ts_tagIdHash.insert(tag, static_cast<TagId>(outputId));\n")
         c.write("\t\ts_tagIds.append({tag, label});\n\n")
         c.write("\t\treturn static_cast<TagId>(outputId);\n")
         c.write("\t}\n\n")
@@ -138,7 +138,7 @@ def generate_source_table(json_paths, header_path, source_path):
         c.write("\t}\n\n")
 
         c.write("\tTagId TagDictionary::Id(const QString& tag) {\n\n")
-        c.write("\t\tif(s_tagIdHash.contains(tag.toLower())) \n\t\t\treturn s_tagIdHash.value(tag.toLower());\n\n")
+        c.write("\t\tif(s_tagIdHash.contains(tag)) \n\t\t\treturn s_tagIdHash.value(tag);\n\n")
         c.write("\t\treturn InvalidTagId;\n")
         c.write("\t}\n\n")
 

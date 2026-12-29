@@ -2,7 +2,7 @@
 
 namespace CALUMI::Motion
 {
-    QString gameTypeStr(const GameType type, const char format)
+    QString gameTypeToStr(const GameType type, const char format)
     {
         switch (type)
         {

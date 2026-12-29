@@ -1,6 +1,7 @@
 #include "EntryTypes.h"
 #include <QVariant>
 #include <memory>
+#include <utility>
 
 namespace CALUMI::Motion
 {
@@ -282,6 +283,39 @@ namespace CALUMI::Motion
         return true;
     }
 
+    bool PropertyList::addProperty(PropertyEntry entry)
+    {
+        return insertRow(static_cast<int>(m_list.count()), std::move(entry));
+    }
+
+    int PropertyList::propertyEntryIndex(const TagId tagId) const
+    {
+        for (int i = 0; i < m_list.count(); i++)
+        {
+            if (m_list.at(i).tagId == tagId)
+                return i;
+        }
+        return -1;
+    }
+
+    int PropertyList::propertyEntryIndex(const QString& tagStr) const
+    {
+        for (int i = 0; i < m_list.count(); i++)
+        {
+            if (tagStr.compare(TagDictionary::Tag(m_list.at(i).tagId), Qt::CaseSensitive) == 0)
+                return i;
+        }
+        return -1;
+    }
+
+    QVariant PropertyList::propertyEntry(const TagId tagId) const
+    {
+        if (const auto idx = propertyEntryIndex(tagId); idx > 0)
+            return m_list.at(idx).value;
+
+        return {};
+    }
+
     PropertyTable::PropertyTable(const QList<PropertyEntry>& columns, QObject* parent) : QAbstractTableModel(parent), m_columns(columns) {}
 
     int PropertyTable::columnCount(const QModelIndex& parent) const
@@ -558,6 +592,8 @@ namespace CALUMI::Motion
                 return table.tag();
             case static_cast<int>(Role::TagId):
                 return table.tagId;
+            case static_cast<int>(Role::TableEnabled):
+                return table.enabled;
             default:
                 return {};
             }
@@ -582,23 +618,25 @@ namespace CALUMI::Motion
 
         switch (role)
         {
-            case Qt::DisplayRole:
-            case static_cast<int>(Role::Value):
-                return entryValue;
-            case static_cast<int>(Role::Label):
-                return TagDictionary::Label(header.tagId);
-            case static_cast<int>(Role::Tag):
-                return TagDictionary::Tag(header.tagId);
-            case static_cast<int>(Role::TagId):
-                return header.tagId;
-            case static_cast<int>(Role::AllowedTypes):
-                return QVariant::fromValue(header.allowedTypes);
-            case static_cast<int>(Role::DefaultValue):
-                return header.value;
-            case static_cast<int>(Role::UniqueDropdown):
-                return QVariant::fromValue(header.uniqueDropdown);
-            default:
-                return {};
+        case Qt::DisplayRole:
+        case static_cast<int>(Role::Value):
+            return entryValue;
+        case static_cast<int>(Role::Label):
+            return TagDictionary::Label(header.tagId);
+        case static_cast<int>(Role::Tag):
+            return TagDictionary::Tag(header.tagId);
+        case static_cast<int>(Role::TagId):
+            return header.tagId;
+        case static_cast<int>(Role::AllowedTypes):
+            return QVariant::fromValue(header.allowedTypes);
+        case static_cast<int>(Role::DefaultValue):
+            return header.value;
+        case static_cast<int>(Role::UniqueDropdown):
+            return QVariant::fromValue(header.uniqueDropdown);
+        case static_cast<int>(Role::TableEnabled):
+            return table.enabled;
+        default:
+            return {};
         }
     }
 
@@ -644,24 +682,24 @@ namespace CALUMI::Motion
         }
     }
 
-    bool PropertyTree::addTable(const int row, const QList<PropertyEntry>& columns, const QString& localLabel)
+    bool PropertyTree::addTable(const int row, const QList<PropertyEntry>& columns, const QString& localLabel, const bool enabled)
     {
         if (row < 0 || row > m_tables.count())
             return false;
 
         beginInsertRows({}, row, row);
-        m_tables.insert(row, {.columns = columns, .data = {}, .tagId = InvalidTagId, .localLabel = localLabel});
+        m_tables.insert(row, {.columns = columns, .data = {}, .tagId = InvalidTagId, .localLabel = localLabel, .enabled = enabled});
         endInsertRows();
         return true;
     }
 
-    bool PropertyTree::addTable(const int row, const QList<PropertyEntry>& columns, const TagId tag)
+    bool PropertyTree::addTable(const int row, const QList<PropertyEntry>& columns, const TagId tag, bool enabled)
     {
         if (row < 0 || row > m_tables.count())
             return false;
 
         beginInsertRows({}, row, row);
-        m_tables.insert(row, {.columns = columns, .data = {}, .tagId = tag, .localLabel = ""});
+        m_tables.insert(row, {.columns = columns, .data = {}, .tagId = tag, .localLabel = "", .enabled = enabled});
         endInsertRows();
         return true;
     }
@@ -675,6 +713,33 @@ namespace CALUMI::Motion
         m_tables.removeAt(row);
         endRemoveRows();
         return true;
+    }
+
+    void PropertyTree::setTableState(const bool enabled, const QString& tableTag, const bool caseSensitive)
+    {
+        const auto csetting = caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive;
+
+        for (int i = 0; i < m_tables.count(); ++i)
+        {
+            if (auto& table = m_tables[i]; table.tag().compare(tableTag, csetting) == 0)
+            {
+                table.enabled = enabled;
+                const auto idx = index(i,0,{});
+                Q_EMIT dataChanged(idx,idx,{static_cast<int>(Role::TableEnabled)});
+                return;
+            }
+        }
+    }
+
+    void PropertyTree::setTableStates(const bool enabled)
+    {
+        if (m_tables.isEmpty())
+            return;
+
+        for (auto& table : m_tables)
+            table.enabled = enabled;
+
+        Q_EMIT dataChanged(index(0,0,{}), index(static_cast<int>(m_tables.count()) - 1,0,{}), {static_cast<int>(Role::TableEnabled)});
     }
 
     bool PropertyTree::insertRows(const int row, const int count, const QModelIndex& parent)

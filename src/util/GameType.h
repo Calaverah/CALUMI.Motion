@@ -23,7 +23,7 @@ namespace CALUMI::Motion
     using GameType = GameTypeEnum::GameType;
     using GameTypes = GameTypeEnum::GameTypes;
 
-    [[nodiscard]] QString gameTypeStr(GameType type, char format = '\0');
+    [[nodiscard]] QString gameTypeToStr(GameType type, char format = '\0');
     [[nodiscard]] GameType gameTypeFromStr(const QString& str);
 }
 

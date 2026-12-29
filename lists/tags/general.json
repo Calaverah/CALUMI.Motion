@@ -1,4 +1,21 @@
 [
+  {"id": "gen_blank", "tag": "", "label": ""},
+  {"id": "gen_error", "tag": "error", "label": "Error"},
+  {"id": "gen_unk", "tag": "UNKNOWN", "label": "Unknown"},
+
   {"id": "gen_pos_x", "tag": "pos_x", "label": "X Position"},
-  {"id": "gen_pos_y", "tag": "pos_y", "label": "Y Position"}
+  {"id": "gen_pos_y", "tag": "pos_y", "label": "Y Position"},
+  {"id": "gen_exp_pos_x", "tag": "expanded_pos_x", "label": "Expanded Position X"},
+  {"id": "gen_exp_pos_y", "tag": "expanded_pos_y", "label": "Expanded Position Y"},
+
+  {"id": "gen_node_type", "tag": "node_type", "label": "Node Type"},
+  
+  {"id": "gen_enter_events", "tag": "Enter Events", "label": "Enter Events"},
+  {"id": "gen_exit_events", "tag": "Exit Events", "label": "Exit Events"},
+
+  {"id": "gen_use_color_2", "tag": "use_color_2", "label": "Use Color"},
+  {"id": "gen_noninstanced", "tag": "noninstanced", "label": "Non Instanced"},
+  {"id": "gen_default_state", "tag": "default_state", "label": "Default State"},
+  {"id": "gen_flags", "tag": "Flags", "label": "Flags"},
+  {"id": "gen_user_id", "tag": "user_id", "label": "User Id"}
 ]
